@@ -1,4 +1,4 @@
-name: release-plz
+name: Release
 
 on:
   push:
@@ -8,7 +8,7 @@ jobs:
   # 1) Se a versao do Cargo.toml ainda nao tem tag: cria tag + GitHub Release.
   #    Isso so acontece no merge do Release PR (ou no primeiro push).
   release:
-    name: Release
+    name: Tag & GitHub Release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -18,18 +18,22 @@ jobs:
       releases_created: ${{ steps.rp.outputs.releases_created }}
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - id: rp
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Tag & release (if version is new)
+        id: rp
         uses: release-plz/action@v0.5
         with:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - id: tag
+      - name: Read created tag
+        id: tag
         if: steps.rp.outputs.releases_created == 'true'
         run: |
           TAG=$(echo '${{ steps.rp.outputs.releases }}' | jq -r '.[0].tag')
@@ -37,7 +41,7 @@ jobs:
 
   # 2) Abre ou atualiza o Release PR (versao + CHANGELOG). Nao publica nada.
   release-pr:
-    name: Release PR
+    name: Release PR (version + changelog)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -46,12 +50,15 @@ jobs:
       group: release-plz-pr-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: release-plz/action@v0.5
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Open or update Release PR
+        uses: release-plz/action@v0.5
         with:
           command: release-pr
         env:
@@ -61,6 +68,7 @@ jobs:
   #    Chamada direta (workflow_call): tag criada com GITHUB_TOKEN nao dispara
   #    outro workflow, entao nao precisa de PAT.
   build:
+    name: Binaries
     needs: release
     if: needs.release.outputs.releases_created == 'true'
     permissions:
