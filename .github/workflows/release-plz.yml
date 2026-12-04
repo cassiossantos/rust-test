@@ -1,0 +1,72 @@
+name: release-plz
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # 1) Se a versao do Cargo.toml ainda nao tem tag: cria tag + GitHub Release.
+  #    Isso so acontece no merge do Release PR (ou no primeiro push).
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-plz-release
+    outputs:
+      releases_created: ${{ steps.rp.outputs.releases_created }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - id: rp
+        uses: release-plz/action@v0.5
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: tag
+        if: steps.rp.outputs.releases_created == 'true'
+        run: |
+          TAG=$(echo '${{ steps.rp.outputs.releases }}' | jq -r '.[0].tag')
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  # 2) Abre ou atualiza o Release PR (versao + CHANGELOG). Nao publica nada.
+  release-pr:
+    name: Release PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release-plz-pr-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: release-plz/action@v0.5
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # 3) Se saiu release, builda e anexa os binarios.
+  #    Chamada direta (workflow_call): tag criada com GITHUB_TOKEN nao dispara
+  #    outro workflow, entao nao precisa de PAT.
+  build:
+    needs: release
+    if: needs.release.outputs.releases_created == 'true'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}

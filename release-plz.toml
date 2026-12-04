@@ -1,0 +1,15 @@
+[workspace]
+# Versao rastreada por tag git, sem crates.io
+git_only = true
+git_tag_name = "v{{ version }}"
+git_release_enable = true
+changelog_update = true
+semver_check = false
+
+[changelog]
+commit_parsers = [
+  { message = "^feat", group = "Features" },
+  { message = "^fix", group = "Bug Fixes" },
+  { message = "^perf", group = "Performance" },
+  { message = "^(chore|ci|test|docs|style|refactor|build)", skip = true },
+]
