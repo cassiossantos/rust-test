@@ -3,12 +3,73 @@
 git_only = true
 git_tag_name = "v{{ version }}"
 git_release_enable = true
+git_release_name = "v{{ version }}"
+git_release_body = '''
+{{ changelog }}
+
+## Install
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://raw.githubusercontent.com/cassiossantos/rust-test/main/install.ps1 | iex
+```
+
+To pin this version, run `$env:TEST_SCAN_VERSION = "v{{ version }}"` first.
+
+**Linux / macOS**
+
+Download the archive for your platform from the assets below, then:
+
+```shell
+tar -xzf test-scan-v{{ version }}-<target>.tar.gz
+sudo install test-scan /usr/local/bin/
+```
+
+## Verify
+
+```shell
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify test-scan-v{{ version }}-<target>.tar.gz --repo cassiossantos/rust-test
+```
+'''
 changelog_update = true
 semver_check = false
 
 # Release PR: titulo vira o commit na main (squash). Prefixo chore = fora do changelog.
 pr_name = "chore(release): v{{ version }}"
 pr_labels = ["release"]
+pr_body = '''
+## Release {% for release in releases %}`v{{ release.next_version }}`{% endfor %}
+
+| Package | Current | Next |
+| --- | --- | --- |
+{% for release in releases -%}
+| `{{ release.package }}` | {{ release.previous_version | default(value="—") }} | **{{ release.next_version }}** |
+{% endfor %}
+{%- for release in releases %}
+{%- if release.breaking_changes %}
+
+### Breaking changes
+
+{{ release.breaking_changes }}
+{%- endif %}
+{%- if release.changelog %}
+
+{{ release.changelog }}
+{%- endif %}
+{%- endfor %}
+
+---
+
+**Merging this PR** creates the tag and publishes binaries for Linux x86_64/ARM64, Windows x86_64 and macOS Apple Silicon, with `SHA256SUMS` and SLSA provenance.
+
+Before merging:
+
+- [ ] Version is correct (to override, edit `Cargo.toml` in this PR)
+- [ ] Changelog is clear to users
+- [ ] Breaking changes, if any, describe the migration
+'''
 
 [changelog]
 commit_parsers = [
