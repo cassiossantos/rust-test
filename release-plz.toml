@@ -6,6 +6,10 @@ git_release_enable = true
 changelog_update = true
 semver_check = false
 
+# Release PR: titulo vira o commit na main (squash). Prefixo chore = fora do changelog.
+pr_name = "chore(release): v{{ version }}"
+pr_labels = ["release"]
+
 [changelog]
 commit_parsers = [
   { message = "^feat", group = "Features" },
